@@ -3,10 +3,6 @@ project(
   'c',
   version: '0.9.3',
   license: 'MIT',
-  default_options: [
-    'c_std=c99',
-    'warning_level=1',
-  ],
 )
 
 cc = meson.get_compiler('c')
@@ -14,6 +10,7 @@ cc = meson.get_compiler('c')
 add_project_arguments(
   '-DVERSION="@0@"'.format(meson.project_version()),
   '-D_XOPEN_SOURCE=600',
+  '-D_GNU_SOURCE',
   language: 'c',
 )
 

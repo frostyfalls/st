@@ -1,4 +1,5 @@
 /* See LICENSE for license details. */
+#include <ctype.h>
 #include <errno.h>
 #include <math.h>
 #include <limits.h>
@@ -186,6 +187,10 @@ static void mousereport(XEvent *);
 static char *kmap(KeySym, uint);
 static int match(uint, uint);
 
+static char *tryconfigpath(void);
+static char *strim(char *);
+static int parsebool(const char *);
+static int parseconfig(const char *);
 static void run(void);
 static void usage(void);
 
@@ -253,6 +258,8 @@ static char *opt_name  = NULL;
 static char *opt_title = NULL;
 
 static uint buttons; /* bit field of pressed buttons */
+
+static char *configpath = NULL;
 
 void
 clipcopy(const Arg *dummy)
@@ -1923,6 +1930,167 @@ resize(XEvent *e)
 	cresize(e->xconfigure.width, e->xconfigure.height);
 }
 
+char *
+tryconfigpath(void)
+{
+	char *path, *env;
+
+	if ((env = getenv("XDG_CONFIG_HOME")))
+		asprintf(&path, "%s/st/st.ini", env);
+	else if ((env = getenv("HOME")))
+		asprintf(&path, "%s/.config/st/st.ini", env);
+	else
+		return NULL;
+	return path;
+}
+
+char *
+strim(char *str)
+{
+	size_t end;
+
+	while (isspace(*str))
+		++str;
+	if (*str == 0)
+		return str;
+	end = strlen(str);
+	while (end > 0 && isspace(str[end - 1]))
+		--end;
+	str[end] = '\0';
+	return str;
+}
+
+int
+parsebool(const char *str_)
+{
+	char *str = strdup(str_), *p = str;
+	for (; *p; ++p)
+		*p = tolower(*p);
+	if (strcmp(str, "true") == 0 || strcmp(str, "yes") == 0 || strcmp(str, "1") == 0)
+		return 1;
+	else if (strcmp(str, "false") == 0 || strcmp(str, "no") == 0 || strcmp(str, "0") == 0)
+		return 0;
+	return -1;
+}
+
+/* XXX: setting the same key in the config twice never frees it */
+int
+parseconfig(const char *path)
+{
+	int ret = 0;
+	char linebuf[256], *eq, *key, *value, *sec, *section = NULL;
+	FILE *fp;
+
+	/* null path gracefully exits */
+	if (!path || !(fp = fopen(path, "r")))
+		return 1;
+
+	while (fgets(linebuf, sizeof(linebuf), fp)) {
+		if (!(eq = strchr(linebuf, '=')) && (sec = strchr(linebuf, '['))) {
+			if (!strchr(sec, ']'))
+				goto ret;
+			++sec;
+			sec[strchr(sec, ']') - sec] = '\0';
+			free(section);
+			section = strdup(sec);
+			continue;
+		}
+		if (!eq) {
+			eq = linebuf;
+			while (isspace(*eq))
+				++eq;
+			if (*eq != 0)
+				goto ret;
+			continue;
+		}
+		value = eq + 1;
+		linebuf[eq - linebuf] = '\0';
+		key = linebuf;
+		key = strim(key);
+		value = strim(value);
+
+		if (!section) {
+			if (strcmp(key, "font") == 0)
+				font = strdup(value);
+			else if (strcmp(key, "border") == 0)
+				borderpx = atoi(value);
+			else if (strcmp(key, "anysize") == 0) {
+				if ((anysize = parsebool(value)) == -1)
+					goto ret;
+			}
+			else if (strcmp(key, "shell") == 0)
+				shell = strdup(value);
+			else
+				goto ret;
+		} else if (strcmp(section, "cursor") == 0) {
+			/* TODO: add cursor blinking option */
+			if (strcmp(key, "shape") == 0) {
+				if (strcmp(value, "block") == 0)
+					cursorshape = 2;
+				else if (strcmp(value, "underline") == 0)
+					cursorshape = 4;
+				else if (strcmp(value, "bar") == 0)
+					cursorshape = 6;
+				else if (strcmp(value, "snowman") == 0)
+					cursorshape = 7;
+				else
+					goto ret;
+			}
+			else
+				goto ret;
+		} else if (strcmp(section, "colors") == 0) {
+			if (strcmp(key, "black") == 0)
+				colorname[0] = strdup(value);
+			else if (strcmp(key, "red") == 0)
+				colorname[1] = strdup(value);
+			else if (strcmp(key, "green") == 0)
+				colorname[2] = strdup(value);
+			else if (strcmp(key, "yellow") == 0)
+				colorname[3] = strdup(value);
+			else if (strcmp(key, "blue") == 0)
+				colorname[4] = strdup(value);
+			else if (strcmp(key, "magenta") == 0)
+				colorname[5] = strdup(value);
+			else if (strcmp(key, "cyan") == 0)
+				colorname[6] = strdup(value);
+			else if (strcmp(key, "white") == 0)
+				colorname[7] = strdup(value);
+			else if (strcmp(key, "bright-black") == 0)
+				colorname[8] = strdup(value);
+			else if (strcmp(key, "bright-red") == 0)
+				colorname[9] = strdup(value);
+			else if (strcmp(key, "bright-green") == 0)
+				colorname[10] = strdup(value);
+			else if (strcmp(key, "bright-yellow") == 0)
+				colorname[11] = strdup(value);
+			else if (strcmp(key, "bright-blue") == 0)
+				colorname[12] = strdup(value);
+			else if (strcmp(key, "bright-magenta") == 0)
+				colorname[13] = strdup(value);
+			else if (strcmp(key, "bright-cyan") == 0)
+				colorname[14] = strdup(value);
+			else if (strcmp(key, "bright-white") == 0)
+				colorname[15] = strdup(value);
+			else if (strcmp(key, "background") == 0)
+				colorname[259] = strdup(value);
+			else if (strcmp(key, "foreground") == 0)
+				colorname[258] = strdup(value);
+			else if (strcmp(key, "cursor") == 0)
+				colorname[256] = strdup(value);
+			else if (strcmp(key, "reverse-cursor") == 0)
+				colorname[257] = strdup(value);
+			else
+				goto ret;
+		}
+	}
+	ret = 1;
+
+ret:
+	if (fp)
+		fclose(fp);
+	return ret;
+}
+
 void
 run(void)
 {
@@ -2044,7 +2212,6 @@ main(int argc, char *argv[])
 {
 	xw.l = xw.t = 0;
 	xw.isfixed = False;
-	xsetcursor(cursorshape);
 
 	ARGBEGIN {
 	case 'a':
@@ -2097,6 +2264,12 @@ run:
 	if (!opt_title)
 		opt_title = (opt_line || !opt_cmd) ? "st" : opt_cmd[0];
 
+	/* TODO: move config path into parseconfig()? */
+	configpath = tryconfigpath();
+	if (!parseconfig(configpath))
+		die("failed to parse config: %s\n", configpath);
+	free(configpath);
+	xsetcursor(cursorshape);
 	setlocale(LC_CTYPE, "");
 	XSetLocaleModifiers("");
 	cols = MAX(cols, 1);
