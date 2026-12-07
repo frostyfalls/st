@@ -12,7 +12,7 @@ project(
 cc = meson.get_compiler('c')
 
 add_project_arguments(
-  '-DVERSION="@"'.format(meson.project_version()),
+  '-DVERSION="@0@"'.format(meson.project_version()),
   '-D_XOPEN_SOURCE=600',
   language: 'c',
 )
