@@ -2,7 +2,7 @@ scdoc = find_program('scdoc', native: true, required: get_option('docs'))
 if scdoc.found()
   install_data(
     '../LICENSE',
-    '../README',
+    '../README.md',
     install_dir: get_option('datadir') / 'doc' / 'st',
   )
   custom_target(

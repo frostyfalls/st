@@ -27,7 +27,6 @@ m_dep = cc.find_library('m')
 x11_dep = dependency('x11')
 xft_dep = dependency('xft')
 fontconfig_dep = dependency('fontconfig')
-freetype2_dep = dependency('freetype2')
 
 executable(
   'st',
