@@ -8,6 +8,9 @@
 static char *font = "monospace:size=10";
 static int borderpx = 2;
 
+/* resize by 1px rather than character size */
+static int anysize = 1;
+
 /*
  * What program is execed by st depends of these precedence rules:
  * 1: program passed with -e
